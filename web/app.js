@@ -5,13 +5,46 @@ const state = { token: localStorage.getItem("keepstack_token"), user: null,
   q: "", mode: "keyword", media: null, tag: null, sort: "newest", collection: null };
 
 // ---------- API helper ----------
+const API_TIMEOUT_MS = 15000;
+
 async function api(path, opts = {}) {
-  const headers = opts.headers || {};
+  const { timeout, skipAuthRedirect, ...rest } = opts;
+  const headers = { ...(rest.headers || {}) };
   if (state.token) headers["Authorization"] = "Bearer " + state.token;
-  if (opts.json) { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(opts.json); }
-  const res = await fetch(path, { ...opts, headers });
-  if (res.status === 401) { logout(); throw new Error("unauthorised"); }
-  if (!res.ok) { const t = await res.text(); throw new Error(t || res.statusText); }
+  if (rest.json) {
+    headers["Content-Type"] = "application/json";
+    rest.body = JSON.stringify(rest.json);
+    delete rest.json;
+    // 带 JSON body 默认 POST，否则 fetch 会以 GET 带 body 直接抛 TypeError
+    if (!rest.method) rest.method = "POST";
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout || API_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(path, { ...rest, headers, signal: ctrl.signal });
+  } catch (err) {
+    clearTimeout(timer);
+    // fetch 抛错 = 请求根本没发出去或没到达，和"凭据错误"是两回事
+    const reason = err && err.name === "AbortError"
+      ? `request timed out after ${(timeout || API_TIMEOUT_MS) / 1000}s`
+      : `network error: ${err && err.message ? err.message : err}`;
+    const e = new Error(reason);
+    e.status = 0;
+    e.network = true;
+    throw e;
+  }
+  clearTimeout(timer);
+
+  if (res.status === 401 && !skipAuthRedirect) { logout(); throw new Error("unauthorised"); }
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.text()).trim(); } catch {}
+    const e = new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ""}`);
+    e.status = res.status;
+    throw e;
+  }
   return res.headers.get("content-type")?.includes("json") ? res.json() : res;
 }
 
@@ -25,11 +58,21 @@ const esc = (s) => (s ?? "").toString().replace(/[&<>"]/g, c => ({"&":"&amp;","<
 // ---------- auth ----------
 $("#login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const errEl = $("#login-error");
+  errEl.classList.add("hidden");
   try {
-    const r = await api("/api/auth/login", { json: { username: $("#login-user").value, password: $("#login-pass").value } });
+    const r = await api("/api/auth/login", { json: { username: $("#login-user").value, password: $("#login-pass").value }, skipAuthRedirect: true });
     state.token = r.token; localStorage.setItem("keepstack_token", r.token);
     state.user = r.user; enterApp();
-  } catch { $("#login-error").textContent = "Invalid credentials"; $("#login-error").classList.remove("hidden"); }
+  } catch (err) {
+    let msg;
+    if (err && err.network) msg = "Network error: the login request could not be sent (" + err.message + "). Check that the server is running and this page can reach it.";
+    else if (err && err.status === 401) msg = "Invalid credentials";
+    else if (err && err.status === 429) msg = "Too many failed attempts, try again later";
+    else msg = "Login failed: " + (err && err.message ? err.message : err);
+    errEl.textContent = msg; errEl.classList.remove("hidden");
+    console.error("[login]", err);
+  }
 });
 $("#btn-logout").addEventListener("click", logout);
 function logout() { localStorage.removeItem("keepstack_token"); state.token = null; state.user = null;

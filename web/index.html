@@ -31,10 +31,6 @@
       </div>
       <div class="search-box">
         <input id="search" placeholder="Search assets, tags, metadata...">
-        <select id="search-mode" title="Search mode">
-          <option value="keyword">Keyword</option>
-          <option value="semantic">Semantic</option>
-        </select>
       </div>
       <div class="topbar-right">
         <button id="btn-upload" class="btn btn-primary">Upload</button>
@@ -57,11 +53,11 @@
 
         <div id="facets" class="facets">
           <div class="facet-group">
-            <h4>Media type</h4>
+            <h4>Media type <span class="hint">all assets</span></h4>
             <ul id="facet-media"></ul>
           </div>
           <div class="facet-group">
-            <h4>Top tags</h4>
+            <h4>Top tags <span class="hint">all assets</span></h4>
             <ul id="facet-tags"></ul>
           </div>
         </div>
@@ -72,17 +68,64 @@
           <div class="view-head">
             <h2 id="result-title">Library</h2>
             <div class="view-controls">
-              <span id="active-filter" class="chip hidden"></span>
-              <select id="sort">
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
+              <select id="sort" title="Sort order">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
                 <option value="name">Name</option>
                 <option value="largest">Largest</option>
               </select>
+              <button id="btn-export" class="btn" title="Export all matching assets as CSV">Export CSV<span id="btn-export-count"></span></button>
             </div>
           </div>
+
+          <div class="filter-panel">
+            <div class="filter-row">
+              <label class="filter-field">
+                <span>Collection</span>
+                <select id="f-collection"><option value="">Any collection</option></select>
+              </label>
+              <label class="filter-field">
+                <span>Media type</span>
+                <select id="f-media"><option value="">Any type</option></select>
+              </label>
+            </div>
+            <div class="filter-row">
+              <div class="filter-field grow">
+                <span>Include tags <small class="muted">(must have all)</small></span>
+                <div class="tag-input" id="include-wrap">
+                  <div class="chips" id="include-chips"></div>
+                  <input id="f-include" list="tag-suggestions" placeholder="Add tag, press Enter">
+                </div>
+              </div>
+              <div class="filter-field grow">
+                <span>Exclude tags <small class="muted">(drop if any)</small></span>
+                <div class="tag-input" id="exclude-wrap">
+                  <div class="chips" id="exclude-chips"></div>
+                  <input id="f-exclude" list="tag-suggestions" placeholder="Add tag, press Enter">
+                </div>
+              </div>
+            </div>
+            <datalist id="tag-suggestions"></datalist>
+          </div>
+
+          <div id="active-conditions" class="conditions hidden"></div>
+          <div id="lib-error" class="lib-error hidden"></div>
+
           <div id="grid" class="grid"></div>
-          <div id="empty" class="empty hidden">No assets yet. Click Upload to get started.</div>
+          <div id="empty" class="empty hidden">No assets match the current filters.</div>
+
+          <div id="pager" class="pager hidden">
+            <button id="pg-prev" class="btn">Previous</button>
+            <span id="pg-info" class="muted"></span>
+            <button id="pg-next" class="btn">Next</button>
+            <label class="pg-size">Per page
+              <select id="page-size">
+                <option value="24">24</option>
+                <option value="48">48</option>
+                <option value="96">96</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <div id="view-collections" class="view hidden">

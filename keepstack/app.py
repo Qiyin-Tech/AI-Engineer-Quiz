@@ -15,7 +15,7 @@ from typing import Optional
 from fastapi import (Body, Depends, FastAPI, File, Form, HTTPException, Query,
                      Request, UploadFile)
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
-                               PlainTextResponse, Response)
+                               PlainTextResponse, Response, StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, ingest, search, standards, storage, thumbnails
@@ -173,21 +173,103 @@ async def upload_assets(
     return {"created": results}
 
 
+def _split_tags(values: list[str]) -> list[str]:
+    """Expand repeated params and comma-separated values into raw tag names."""
+    out: list[str] = []
+    for v in values or []:
+        out.extend(part for part in v.split(",") if part.strip())
+    return out
+
+
 @app.get("/api/assets")
 def list_assets(
     q: str = "",
     media_type: Optional[str] = None,
     tag: Optional[str] = None,
+    include_tags: list[str] = Query(default=[]),
+    exclude_tags: list[str] = Query(default=[]),
     collection_id: Optional[int] = None,
     status: str = "active",
     sort: str = "newest",
     mode: str = "keyword",
-    limit: int = Query(60, le=200),
-    offset: int = 0,
+    page: Optional[int] = Query(None, ge=1),
+    page_size: Optional[int] = Query(None, ge=1, le=200),
+    limit: Optional[int] = Query(None, ge=1, le=200),
+    offset: Optional[int] = Query(None, ge=0),
     user: dict = Depends(require_user),
 ):
-    return search.search(q=q, media_type=media_type, tag=tag, collection_id=collection_id,
-                         status=status, sort=sort, mode=mode, limit=limit, offset=offset)
+    return search.search(
+        q=q, media_type=media_type, tag=tag,
+        include_tags=_split_tags(include_tags),
+        exclude_tags=_split_tags(exclude_tags),
+        collection_id=collection_id, status=status, sort=sort, mode=mode,
+        page=page, page_size=page_size, limit=limit, offset=offset,
+    )
+
+
+# NOTE: this route must stay above ``/api/assets/{uuid}`` or the dynamic
+# segment would swallow "export.csv" as an asset uuid.
+@app.get("/api/assets/export.csv")
+def export_assets_csv(
+    request: Request,
+    q: str = "",
+    media_type: Optional[str] = None,
+    tag: Optional[str] = None,
+    include_tags: list[str] = Query(default=[]),
+    exclude_tags: list[str] = Query(default=[]),
+    collection_id: Optional[int] = None,
+    status: str = "active",
+    sort: str = "newest",
+    user: dict = Depends(require_user),
+):
+    """Download every matching asset as CSV (all pages, same filter + order)."""
+    filters = dict(
+        q=q, media_type=media_type, include_tags=_split_tags(include_tags) + ([tag] if tag else []),
+        exclude_tags=_split_tags(exclude_tags), collection_id=collection_id,
+        status=status, sort=sort,
+    )
+    total = search.count_matches(**filters)
+    log("asset.export", user=user, target_type="asset", detail=f"{total} rows",
+        ip=client_ip(request))
+    rows = search.export_rows(**filters)
+    return StreamingResponse(
+        _csv_stream(rows),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="keepstack-assets-{now_iso()[:19].replace(":", "")}Z.csv"',
+            "X-Total-Count": str(total),
+        },
+    )
+
+
+def _csv_stream(rows):
+    """Yield a UTF-8 (with BOM) CSV document chunk by chunk.
+
+    A BOM lets spreadsheet tools detect the encoding so Chinese text opens
+    correctly; the csv module quotes fields containing commas, quotes or
+    newlines per RFC 4180 (CRLF line endings).
+    """
+    import csv as csvlib
+    buf = io.StringIO()
+    writer = csvlib.writer(buf, lineterminator="\r\n")
+    yield "\ufeff"
+    writer.writerow(search.EXPORT_COLUMNS)
+    yield buf.getvalue()
+    buf.seek(0)
+    buf.truncate(0)
+    for row in rows:
+        writer.writerow([
+            row.get("uuid") or "",
+            row.get("title") or "",
+            row.get("description") or "",
+            row.get("filename") or "",
+            row.get("media_type") or "",
+            row.get("tags") or "",
+            row.get("created_at") or "",
+        ])
+        yield buf.getvalue()
+        buf.seek(0)
+        buf.truncate(0)
 
 
 def _get_asset_or_404(uuid: str) -> dict:
@@ -315,6 +397,7 @@ def remove_tag(uuid: str, name: str, user: dict = Depends(require_role("contribu
             "DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = "
             "(SELECT id FROM tags WHERE name = ?)", (a["id"], name.lower()))
     ingest.reindex_fts(a["id"])
+    ingest.reindex_embedding(a["id"])
     return {"ok": True}
 
 

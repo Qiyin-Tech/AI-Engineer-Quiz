@@ -128,6 +128,49 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .chip { background: var(--accent-dim); color: var(--accent); padding: 6px var(--s2); border-radius: 999px; font-size: 13px; cursor: pointer; }
 .chip::after { content: " \00d7"; }
 
+/* ---------- filter panel / conditions / pager ---------- */
+.filter-panel {
+  background: var(--base-1); border: 1px solid var(--base-3); border-radius: var(--radius);
+  padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s3);
+}
+.filter-row { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.filter-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.filter-field.grow { flex: 1 1 240px; }
+.filter-field select {
+  background: var(--base-0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364708a' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid var(--base-3); color: var(--text); border-radius: var(--radius-sm);
+  padding: var(--s1) var(--s4) var(--s1) var(--s2); appearance: none; -webkit-appearance: none; cursor: pointer;
+  font-size: 14px; min-width: 160px;
+}
+.filter-field small { font-weight: 400; }
+.tag-input {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1);
+  background: var(--base-0); border: 1px solid var(--base-3); border-radius: var(--radius-sm);
+  padding: 4px var(--s1); min-height: 38px; font-size: 14px;
+}
+.tag-input .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag-input input { flex: 1 1 100px; background: transparent; border: none; outline: none; color: var(--text); padding: 4px; font-size: 14px; }
+.tag.exclude { border-color: var(--danger); color: var(--danger); background: rgba(199, 53, 83, 0.08); }
+.tag .rm { cursor: pointer; color: var(--muted); margin-left: 2px; }
+.conditions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-bottom: var(--s2); }
+.cond-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.cond-chip { border: none; }
+.cond-chip[data-kind="tag-exclude"] { background: rgba(199, 53, 83, 0.12); color: var(--danger); }
+.btn-sm { padding: 4px var(--s1); font-size: 13px; }
+.lib-error {
+  background: rgba(199, 53, 83, 0.08); border: 1px solid var(--danger); color: var(--danger);
+  border-radius: var(--radius-sm); padding: var(--s2); margin-bottom: var(--s2); font-size: 14px;
+}
+.pager { display: flex; align-items: center; justify-content: center; gap: var(--s2); margin-top: var(--s4); flex-wrap: wrap; }
+.pager .btn:disabled { opacity: .45; cursor: not-allowed; }
+.pg-size { display: inline-flex; align-items: center; gap: var(--s1); font-size: 13px; color: var(--muted); }
+.pg-size select {
+  background: var(--base-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364708a' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid var(--base-3); color: var(--text); border-radius: var(--radius-sm);
+  padding: 4px var(--s3) 4px var(--s1); appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.facet-group h4 .hint { font-size: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; opacity: .8; }
+
 /* ---------- grid ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s3); }
 .card {
